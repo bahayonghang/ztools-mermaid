@@ -1,0 +1,48 @@
+{
+  "name": "ztools-mermaid-editor",
+  "version": "1.0.0",
+  "description": "专业的 Mermaid 图表编辑器 - ZTools 插件",
+  "main": "dist/index.html",
+  "author": "Yonghang Li",
+  "license": "MIT",
+  "homepage": "https://github.com/yourname/ztools-mermaid-editor",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build && node scripts/prepare-ztools-package.mjs && node scripts/validate-ztools-package.mjs",
+    "preview": "vite preview",
+    "lint": "eslint src --ext .ts,.js",
+    "format": "prettier --write \"src/**/*.{ts,js,css,json}\"",
+    "typecheck": "tsc --noEmit",
+    "validate:package": "node scripts/validate-ztools-package.mjs"
+  },
+  "dependencies": {
+    "mermaid": "^10.9.1",
+    "monaco-editor": "^0.50.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@typescript-eslint/eslint-plugin": "^8.0.0",
+    "@typescript-eslint/parser": "^8.0.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0",
+    "vite-plugin-monaco-editor": "^1.1.0"
+  },
+  "keywords": [
+    "ztools",
+    "utools",
+    "mermaid",
+    "diagram",
+    "flowchart",
+    "editor",
+    "plugin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourname/ztools-mermaid-editor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourname/ztools-mermaid-editor/issues"
+  }
+}
