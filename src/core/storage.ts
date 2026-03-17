@@ -47,6 +47,7 @@ function safeRead<T>(storage: BasicStorage, key: string, fallback: T): T {
 
 export class StorageManager {
   private readonly storage = createStorage();
+  private historyCache: HistoryEntry[] | null = null;
 
   getConfig(): StoredConfig {
     return { ...DEFAULT_CONFIG, ...safeRead(this.storage, CONFIG_KEY, DEFAULT_CONFIG) };
@@ -69,15 +70,22 @@ export class StorageManager {
   }
 
   listHistory(): HistoryEntry[] {
-    return safeRead<HistoryEntry[]>(this.storage, HISTORY_KEY, []).sort(
+    if (this.historyCache) {
+      return this.historyCache;
+    }
+
+    this.historyCache = safeRead<HistoryEntry[]>(this.storage, HISTORY_KEY, []).sort(
       (left, right) => right.updatedAt - left.updatedAt
     );
+    return this.historyCache;
   }
 
   upsertHistory(entry: HistoryEntry): void {
     const history = this.listHistory().filter((item) => item.id !== entry.id);
     history.unshift(entry);
-    this.storage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_LIMIT)));
+    const trimmed = history.slice(0, HISTORY_LIMIT);
+    this.storage.setItem(HISTORY_KEY, JSON.stringify(trimmed));
+    this.historyCache = trimmed;
   }
 
   findHistoryByFilePath(filePath: string): HistoryEntry | undefined {
@@ -87,10 +95,12 @@ export class StorageManager {
   deleteHistory(id: string): void {
     const nextHistory = this.listHistory().filter((entry) => entry.id !== id);
     this.storage.setItem(HISTORY_KEY, JSON.stringify(nextHistory));
+    this.historyCache = nextHistory;
   }
 
   clearHistory(): void {
     this.storage.removeItem(HISTORY_KEY);
+    this.historyCache = null;
   }
 
   setPanelQuery(mode: Extract<PanelMode, 'templates' | 'history'>, query: string): StoredConfig {

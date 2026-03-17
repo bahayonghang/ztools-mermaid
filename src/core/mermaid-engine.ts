@@ -35,20 +35,28 @@ function extractSvgSize(svg: string): { width: number; height: number } {
 export class MermaidEngine {
   private renderSequence = 0;
   private themeMode: ThemeMode;
+  private configDirty = true;
 
   constructor(themeMode: ThemeMode) {
     this.themeMode = themeMode;
   }
 
   setTheme(themeMode: ThemeMode): void {
-    this.themeMode = themeMode;
+    if (this.themeMode !== themeMode) {
+      this.themeMode = themeMode;
+      this.configDirty = true;
+    }
   }
 
   private configure(): void {
+    if (!this.configDirty) {
+      return;
+    }
+
     mermaid.initialize({
       startOnLoad: false,
       theme: resolveMermaidTheme(this.themeMode),
-      securityLevel: 'loose',
+      securityLevel: 'strict',
       flowchart: {
         useMaxWidth: true,
         htmlLabels: true,
@@ -61,6 +69,7 @@ export class MermaidEngine {
         useMaxWidth: true,
       },
     });
+    this.configDirty = false;
   }
 
   async render(code: string): Promise<RenderResult> {
@@ -110,7 +119,9 @@ export class MermaidEngine {
           return;
         }
 
-        context.fillStyle = this.themeMode === 'dark' ? '#111827' : '#ffffff';
+        context.fillStyle = getComputedStyle(document.documentElement)
+          .getPropertyValue('--bg-canvas')
+          .trim() || (this.themeMode === 'dark' ? '#111827' : '#ffffff');
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.scale(scale, scale);
         context.drawImage(image, 0, 0, width, height);
