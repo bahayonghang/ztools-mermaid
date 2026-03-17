@@ -1,29 +1,9 @@
 import type { LaunchContext } from '../types';
-import { deriveTitle, normalizeImportedCode } from './helpers';
-
-const MERMAID_PATTERNS = [
-  /^(graph|flowchart)\b/i,
-  /^sequenceDiagram\b/i,
-  /^classDiagram\b/i,
-  /^stateDiagram(?:-v2)?\b/i,
-  /^erDiagram\b/i,
-  /^journey\b/i,
-  /^gantt\b/i,
-  /^pie\b/i,
-  /^quadrantChart\b/i,
-  /^requirementDiagram\b/i,
-  /^gitGraph\b/i,
-  /^C4(?:Context|Container|Component|Dynamic|Deployment)\b/i,
-  /^mindmap\b/i,
-  /^timeline\b/i,
-  /^sankey-beta\b/i,
-  /^block-beta\b/i,
-  /^radar\b/i,
-];
+import { deriveTitle, MERMAID_KEYWORDS, normalizeImportedCode } from './helpers';
 
 export function looksLikeMermaid(input: string): boolean {
   const trimmed = input.trim();
-  return MERMAID_PATTERNS.some((pattern) => pattern.test(trimmed));
+  return MERMAID_KEYWORDS.some((pattern) => pattern.test(trimmed));
 }
 
 export async function readClipboardLaunchContext(): Promise<LaunchContext | null> {

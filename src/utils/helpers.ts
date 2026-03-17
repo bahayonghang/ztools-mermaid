@@ -2,9 +2,7 @@ import type {
   DiagramType,
   DraftRecord,
   HistoryEntry,
-  PluginAction,
   LaunchContext,
-  LaunchSource,
 } from '../types';
 
 export const APP_TITLE = '超级Mermaid';
@@ -46,6 +44,9 @@ const DIAGRAM_PATTERNS: Array<[DiagramType, RegExp]> = [
   ['block', /^block-beta\b/i],
   ['radar', /^radar\b/i],
 ];
+
+/** 从 DIAGRAM_PATTERNS 派生的纯正则列表，供 clipboard 等模块复用 */
+export const MERMAID_KEYWORDS: RegExp[] = DIAGRAM_PATTERNS.map(([, pattern]) => pattern);
 
 export function inferDiagramType(code: string): DiagramType {
   const content = code.trim();
@@ -130,31 +131,28 @@ export async function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** 包裹异步操作，在执行期间禁用按钮防止重复点击 */
+export async function withLoading<T>(
+  button: HTMLButtonElement,
+  fn: () => Promise<T>
+): Promise<T | undefined> {
+  if (button.disabled) {
+    return undefined;
+  }
+
+  button.disabled = true;
+  button.classList.add('is-loading');
+  try {
+    return await fn();
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-loading');
+  }
+}
+
 export function basename(filePath: string): string {
   const normalized = filePath.replace(/\\/g, '/');
   return normalized.split('/').pop() || filePath;
-}
-
-export function toLaunchContext(
-  action: PluginAction,
-  importedCode: string,
-  filePath?: string
-): LaunchContext {
-  const sourceMap: Record<PluginAction['type'], LaunchSource> = {
-    text: 'command',
-    img: 'manual',
-    files: 'file',
-    regex: 'clipboard',
-    over: 'manual',
-    window: 'manual',
-  };
-
-  return {
-    source: sourceMap[action.type] ?? 'manual',
-    title: filePath ? basename(filePath) : deriveTitle(importedCode),
-    code: importedCode,
-    filePath,
-  };
 }
 
 export function toDraftRecord(context: LaunchContext, documentId: string): DraftRecord {
