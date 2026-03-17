@@ -34,18 +34,6 @@ just package
 - 本地开发模式：选择项目根目录下的 `plugin.json`
 - 打包导入模式：导入 `mermaid-editor-1.0.0.zip`
 
-## 安装失败修复摘要
-
-2026-03-16 的安装失败已定位并修复，详见 [INSTALL-FAILURE-REPORT.md](./INSTALL-FAILURE-REPORT.md)。
-
-关键修复点：
-
-- 修复 `plugin.json` 中非法的 JSON 转义
-- 补齐官方要求的 `logo` 字段和 `assets/logo.png`
-- 按官方目录规范生成 `dist/plugin.json`
-- 改为原样复制 `preload.js`，避免与普通前端打包产物混用
-- 在构建流程中增加自动校验，防止再次产出不可安装包
-
 ## 官方文档对照
 
 - `plugin.json` 配置：https://ztoolscenter.github.io/ZTools-doc/plugin-json.html
