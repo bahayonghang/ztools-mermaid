@@ -33,6 +33,7 @@ import {
   normalizeImportedCode,
   toDraftRecord,
   toHistoryEntry,
+  withLoading,
 } from './utils/helpers';
 
 class MermaidWorkbench {
@@ -121,25 +122,25 @@ class MermaidWorkbench {
 
     this.shell.refs.newButton.addEventListener('click', () => this.createNewDocument());
     this.shell.refs.openButton.addEventListener('click', () => {
-      void this.openSourceFile();
+      void withLoading(this.shell.refs.openButton, () => this.openSourceFile());
     });
     this.shell.refs.clipboardButton.addEventListener('click', () => {
-      void this.importFromClipboard();
+      void withLoading(this.shell.refs.clipboardButton, () => this.importFromClipboard());
     });
     this.shell.refs.copySourceButton.addEventListener('click', () => {
       void this.copySource();
     });
     this.shell.refs.copyPngButton.addEventListener('click', () => {
-      void this.copyPng();
+      void withLoading(this.shell.refs.copyPngButton, () => this.copyPng());
     });
     this.shell.refs.saveSourceButton.addEventListener('click', () => {
-      void this.saveSourceFile();
+      void withLoading(this.shell.refs.saveSourceButton, () => this.saveSourceFile());
     });
     this.shell.refs.exportSvgButton.addEventListener('click', () => {
-      void this.exportDiagram('svg');
+      void withLoading(this.shell.refs.exportSvgButton, () => this.exportDiagram('svg'));
     });
     this.shell.refs.exportPngButton.addEventListener('click', () => {
-      void this.exportDiagram('png');
+      void withLoading(this.shell.refs.exportPngButton, () => this.exportDiagram('png'));
     });
 
     this.shell.refs.templatesButton.addEventListener('click', () => this.togglePanel('templates'));
@@ -149,6 +150,13 @@ class MermaidWorkbench {
     this.shell.refs.previewButton.addEventListener('click', () => this.togglePreviewOnly());
     this.shell.refs.layoutButton.addEventListener('click', () => this.toggleLayout());
     this.shell.refs.panelCloseButton.addEventListener('click', () => this.setPanel('none'));
+
+    // M-8: Escape 键关闭面板
+    window.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && this.config.activePanel !== 'none') {
+        this.setPanel('none');
+      }
+    });
   }
 
   private registerPluginHooks(): void {
@@ -476,20 +484,22 @@ class MermaidWorkbench {
     if (mode === 'templates') {
       this.shell.setPanel(mode, '模板', '内置 Mermaid 模板，支持子输入框搜索');
       this.renderTemplatePanel();
-      this.attachSubInput('搜索模板...', this.config.lastTemplateQuery, (text) => {
+      const debouncedTemplateSearch = debounce((text: string) => {
         this.config = this.storage.setPanelQuery('templates', text);
         this.renderTemplatePanel();
-      });
+      }, 120);
+      this.attachSubInput('搜索模板...', this.config.lastTemplateQuery, debouncedTemplateSearch);
       return;
     }
 
     if (mode === 'history') {
       this.shell.setPanel(mode, '历史', '最近图表记录，支持恢复、删除、清空');
       this.renderHistoryPanel();
-      this.attachSubInput('搜索历史...', this.config.lastHistoryQuery, (text) => {
+      const debouncedHistorySearch = debounce((text: string) => {
         this.config = this.storage.setPanelQuery('history', text);
         this.renderHistoryPanel();
-      });
+      }, 120);
+      this.attachSubInput('搜索历史...', this.config.lastHistoryQuery, debouncedHistorySearch);
       return;
     }
 
@@ -533,11 +543,14 @@ class MermaidWorkbench {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'panel-card';
-      button.innerHTML = `
-        <strong>${template.name}</strong>
-        <span>${template.type}</span>
-        <p>${template.description}</p>
-      `;
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = template.name;
+      const typeEl = document.createElement('span');
+      typeEl.textContent = template.type;
+      const descEl = document.createElement('p');
+      descEl.textContent = template.description;
+      button.append(nameEl, typeEl, descEl);
       button.addEventListener('click', () => {
         this.loadContext({
           source: 'template',
@@ -550,7 +563,10 @@ class MermaidWorkbench {
     });
 
     if (!panel.childElementCount) {
-      panel.innerHTML = '<div class="panel-empty">没有匹配的模板。</div>';
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'panel-empty';
+      emptyEl.textContent = '没有匹配的模板。';
+      panel.appendChild(emptyEl);
     }
 
     this.shell.setPanelBody(panel);
@@ -603,14 +619,21 @@ class MermaidWorkbench {
   private createHistoryCard(entry: HistoryEntry): HTMLElement {
     const card = document.createElement('div');
     card.className = 'panel-card panel-card-history';
-    card.innerHTML = `
-      <div class="panel-card-header">
-        <strong>${entry.title}</strong>
-        <span>${entry.diagramType}</span>
-      </div>
-      <p>${entry.filePath ?? '来源: ' + entry.source}</p>
-      <small>${formatTimestamp(entry.updatedAt)}</small>
-    `;
+
+    const header = document.createElement('div');
+    header.className = 'panel-card-header';
+    const titleEl = document.createElement('strong');
+    titleEl.textContent = entry.title;
+    const typeEl = document.createElement('span');
+    typeEl.textContent = entry.diagramType;
+    header.append(titleEl, typeEl);
+
+    const sourceEl = document.createElement('p');
+    sourceEl.textContent = entry.filePath ?? `来源: ${entry.source}`;
+    const timeEl = document.createElement('small');
+    timeEl.textContent = formatTimestamp(entry.updatedAt);
+
+    card.append(header, sourceEl, timeEl);
 
     const footer = document.createElement('div');
     footer.className = 'panel-inline-actions';
