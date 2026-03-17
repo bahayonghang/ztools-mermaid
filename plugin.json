@@ -1,0 +1,59 @@
+{
+  "name": "mermaid-editor",
+  "version": "1.0.0",
+  "description": "专业的 Mermaid 图表编辑器：实时编辑预览流程图、架构图、时序图，支持导出为 PNG/SVG",
+  "main": "dist/index.html",
+  "logo": "assets/logo.png",
+  "preload": "dist/preload.js",
+  "author": "Yonghang Li",
+  "homepage": "https://github.com/yourname/ztools-mermaid-editor",
+  "pluginSetting": {
+    "single": true,
+    "height": 600
+  },
+  "features": [
+    {
+      "code": "mermaid-editor",
+      "explain": "Mermaid 图表编辑器：实时编辑预览流程图、架构图、时序图",
+      "cmds": [
+        "mermaid",
+        "mmd",
+        "流程图",
+        "图表编辑器",
+        "时序图",
+        "类图"
+      ]
+    },
+    {
+      "code": "mermaid-clipboard",
+      "explain": "从剪贴板导入 Mermaid 代码并预览",
+      "cmds": [
+        {
+          "type": "regex",
+          "label": "Mermaid 预览",
+          "match": "/^(graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|C4Container|C4Component|C4Dynamic|C4Deployment|mindmap|timeline|sankey-beta|block-beta|radar)\\s+/i",
+          "minLength": 10,
+          "maxLength": 50000
+        }
+      ]
+    },
+    {
+      "code": "mermaid-file",
+      "explain": "打开 Mermaid 文件进行编辑",
+      "cmds": [
+        {
+          "type": "files",
+          "label": "Mermaid 编辑器",
+          "fileType": "file",
+          "extensions": [
+            "mmd",
+            "mermaid",
+            "txt",
+            "md"
+          ],
+          "maxLength": 1
+        }
+      ]
+    }
+  ]
+}

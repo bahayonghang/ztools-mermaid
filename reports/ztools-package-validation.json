@@ -1,0 +1,48 @@
+{
+  "generatedAt": "2026-03-16T12:02:45.584Z",
+  "ok": true,
+  "results": [
+    {
+      "target": "root",
+      "manifestPath": "plugin.json",
+      "parsed": true,
+      "files": {
+        "main": {
+          "value": "dist/index.html",
+          "exists": true
+        },
+        "preload": {
+          "value": "dist/preload.js",
+          "exists": true
+        },
+        "logo": {
+          "value": "assets/logo.png",
+          "exists": true
+        }
+      },
+      "name": "mermaid-editor",
+      "version": "1.0.0"
+    },
+    {
+      "target": "dist",
+      "manifestPath": "dist\\plugin.json",
+      "parsed": true,
+      "files": {
+        "main": {
+          "value": "index.html",
+          "exists": true
+        },
+        "preload": {
+          "value": "preload.js",
+          "exists": true
+        },
+        "logo": {
+          "value": "assets/logo.png",
+          "exists": true
+        }
+      },
+      "name": "mermaid-editor",
+      "version": "1.0.0"
+    }
+  ]
+}
