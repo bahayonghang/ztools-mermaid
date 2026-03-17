@@ -3,6 +3,28 @@ import { clamp } from '../utils/helpers';
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 5;
 
+/** 对 Mermaid 渲染输出的 SVG 进行基本安全过滤 */
+function sanitizeSvg(raw: string): SVGSVGElement | HTMLElement {
+  const doc = new DOMParser().parseFromString(raw, 'image/svg+xml');
+  const svg = doc.documentElement;
+
+  // 移除危险元素
+  const dangerous = svg.querySelectorAll('script, foreignObject, iframe, object, embed');
+  dangerous.forEach((el) => el.remove());
+
+  // 移除所有 on* 事件属性
+  const allElements = svg.querySelectorAll('*');
+  allElements.forEach((el) => {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.name.startsWith('on')) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+
+  return svg;
+}
+
 export class PreviewPane {
   readonly root: HTMLElement;
   readonly stage: HTMLElement;
@@ -21,16 +43,17 @@ export class PreviewPane {
   private dragStartY = 0;
   private panStartX = 0;
   private panStartY = 0;
+  private readonly abortController = new AbortController();
 
   constructor(container: HTMLElement) {
     container.innerHTML = `
       <div class="preview-pane-root">
-        <div class="preview-actions">
-          <button type="button" class="icon-button" data-preview-action="zoom-out" title="缩小">-</button>
-          <button type="button" class="icon-button" data-preview-action="fit" title="适应视口">口</button>
-          <button type="button" class="icon-button" data-preview-action="reset" title="重置缩放">◎</button>
-          <button type="button" class="icon-button" data-preview-action="zoom-in" title="放大">+</button>
-          <span class="zoom-value">100%</span>
+        <div class="preview-actions" role="toolbar" aria-label="缩放控制">
+          <button type="button" class="icon-button" data-preview-action="zoom-out" title="缩小" aria-label="缩小"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="8" x2="13" y2="8"/></svg></button>
+          <button type="button" class="icon-button" data-preview-action="fit" title="适应视口" aria-label="适应视口"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5V3a1 1 0 011-1h2M11 2h2a1 1 0 011 1v2M14 11v2a1 1 0 01-1 1h-2M5 14H3a1 1 0 01-1-1v-2"/></svg></button>
+          <button type="button" class="icon-button" data-preview-action="reset" title="重置缩放" aria-label="重置缩放"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+          <button type="button" class="icon-button" data-preview-action="zoom-in" title="放大" aria-label="放大"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="8" x2="13" y2="8"/><line x1="8" y1="3" x2="8" y2="13"/></svg></button>
+          <span class="zoom-value" aria-live="polite">100%</span>
         </div>
         <div class="preview-stage">
           <div class="preview-empty-state">输入 Mermaid 代码后即可实时预览。</div>
@@ -65,13 +88,17 @@ export class PreviewPane {
     this.initInteraction();
   }
 
-  /* ── Mouse / wheel interaction ── */
+  /* ── Pointer / wheel interaction ── */
 
   private initInteraction(): void {
     this.stage.addEventListener('wheel', (e) => this.onWheel(e), { passive: false });
-    this.stage.addEventListener('mousedown', (e) => this.onDragStart(e));
-    window.addEventListener('mousemove', (e) => this.onDragMove(e));
-    window.addEventListener('mouseup', () => this.onDragEnd());
+    this.stage.addEventListener('pointerdown', (e) => this.onDragStart(e));
+    window.addEventListener('pointermove', (e) => this.onDragMove(e), { signal: this.abortController.signal });
+    window.addEventListener('pointerup', () => this.onDragEnd(), { signal: this.abortController.signal });
+  }
+
+  destroy(): void {
+    this.abortController.abort();
   }
 
   /** Zoom toward cursor position */
@@ -94,9 +121,10 @@ export class PreviewPane {
     this.applyTransform(false);
   }
 
-  private onDragStart(e: MouseEvent): void {
+  private onDragStart(e: PointerEvent): void {
     if (e.button !== 0 || (e.target as HTMLElement).closest('.preview-actions')) return;
     this.isDragging = true;
+    this.stage.setPointerCapture(e.pointerId);
     this.dragStartX = e.clientX;
     this.dragStartY = e.clientY;
     this.panStartX = this.panX;
@@ -104,7 +132,7 @@ export class PreviewPane {
     this.stage.classList.add('is-grabbing');
   }
 
-  private onDragMove(e: MouseEvent): void {
+  private onDragMove(e: PointerEvent): void {
     if (!this.isDragging) return;
     e.preventDefault();
     this.panX = this.panStartX + (e.clientX - this.dragStartX);
@@ -139,7 +167,8 @@ export class PreviewPane {
   renderSvg(svg: string): void {
     this.emptyState.classList.add('hidden');
     this.errorState.classList.add('hidden');
-    this.svgHost.innerHTML = svg;
+    this.svgHost.innerHTML = '';
+    this.svgHost.appendChild(sanitizeSvg(svg));
 
     // Normalize SVG to its intrinsic size for transform-based viewport
     const svgEl = this.getCurrentSvg();
@@ -230,7 +259,7 @@ export class PreviewPane {
   }
 
   private applyTransform(animate: boolean): void {
-    this.svgHost.style.transition = animate ? 'transform 0.18s ease' : 'none';
+    this.svgHost.style.transition = animate ? 'transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
     this.svgHost.style.transform = `translate(${this.panX}px, ${this.panY}px) scale(${this.zoom})`;
     this.zoomValue.textContent = `${Math.round(this.zoom * 100)}%`;
   }

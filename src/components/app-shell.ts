@@ -34,61 +34,62 @@ export interface AppShellRefs {
 export class AppShell {
   readonly refs: AppShellRefs;
   private readonly root: HTMLElement;
+  private readonly abortController = new AbortController();
 
   constructor(container: HTMLElement) {
     container.innerHTML = `
       <div class="app-shell" data-layout="horizontal" data-theme="dark">
-        <header class="app-header">
+        <header class="app-header" role="banner">
           <div class="brand">
-            <div class="brand-logo">M</div>
+            <div class="brand-logo" aria-hidden="true">M</div>
             <div>
               <div class="brand-title">${APP_TITLE}</div>
               <div class="brand-subtitle">实时编辑、预览、导出与恢复历史</div>
             </div>
           </div>
-          <div class="toolbar">
+          <div class="toolbar" role="toolbar" aria-label="图表操作">
             <button type="button" data-action="new">新建</button>
             <button type="button" data-action="open">打开</button>
             <button type="button" data-action="clipboard">剪贴板导入</button>
             <button type="button" data-action="copy-source">复制源码</button>
-            <button type="button" data-action="copy-png">复制 PNG</button>
-            <button type="button" data-action="save-source">保存源码</button>
+            <button type="button" data-action="copy-png" class="toolbar-accent">复制 PNG</button>
+            <button type="button" data-action="save-source" class="toolbar-accent">保存源码</button>
             <button type="button" data-action="export-svg">导出 SVG</button>
             <button type="button" data-action="export-png">导出 PNG</button>
           </div>
         </header>
 
-        <section class="workspace">
+        <main class="workspace" role="main">
           <div class="pane pane-preview">
             <div class="pane-heading">
               <span>Mermaid 预览</span>
             </div>
             <div class="pane-content preview-host"></div>
           </div>
-          <div class="workspace-divider" aria-hidden="true"></div>
+          <div class="workspace-divider" role="separator" aria-orientation="vertical" aria-label="调整面板大小" tabindex="0"></div>
           <div class="pane pane-editor">
             <div class="pane-heading">
               <span>代码编辑器</span>
             </div>
             <div class="pane-content editor-host"></div>
           </div>
-        </section>
+        </main>
 
-        <aside class="panel-drawer hidden">
+        <aside class="panel-drawer hidden" role="complementary" aria-label="面板抽屉">
           <div class="panel-header">
             <div>
               <h2 class="panel-title">面板</h2>
               <p class="panel-meta">-</p>
             </div>
-            <button type="button" class="icon-button" data-action="close-panel" title="关闭">×</button>
+            <button type="button" class="icon-button" data-action="close-panel" title="关闭" aria-label="关闭面板"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="12" y2="12"/><line x1="12" y1="4" x2="4" y2="12"/></svg></button>
           </div>
           <div class="panel-body"></div>
         </aside>
 
-        <footer class="status-bar">
+        <footer class="status-bar" role="contentinfo">
           <div class="status-left">
             <span class="version-pill">${APP_VERSION}</span>
-            <span class="status-text">准备就绪</span>
+            <span class="status-text" role="status" aria-live="polite">准备就绪</span>
           </div>
           <div class="status-right">
             <button type="button" class="status-button" data-action="templates">模板</button>
@@ -139,6 +140,10 @@ export class AppShell {
   setLayout(layout: LayoutMode): void {
     this.root.dataset.layout = layout;
     this.refs.layoutButton.textContent = `布局: ${layout === 'horizontal' ? '水平' : '垂直'}`;
+    this.refs.divider.setAttribute(
+      'aria-orientation',
+      layout === 'horizontal' ? 'vertical' : 'horizontal'
+    );
   }
 
   setTheme(theme: ThemeMode): void {
@@ -183,8 +188,25 @@ export class AppShell {
 
   private bindResizer(): void {
     let dragging = false;
+    const STEP = 40;
 
-    const onMove = (event: MouseEvent) => {
+    const resize = (delta: number) => {
+      const rect = this.refs.workspace.getBoundingClientRect();
+      const layout = this.root.dataset.layout as LayoutMode;
+      const current = parseFloat(
+        getComputedStyle(this.root).getPropertyValue('--preview-size')
+      ) || (layout === 'horizontal' ? rect.width / 2 : rect.height / 2);
+
+      if (layout === 'horizontal') {
+        const width = Math.min(Math.max(current + delta, 280), rect.width - 280);
+        this.root.style.setProperty('--preview-size', `${width}px`);
+      } else {
+        const height = Math.min(Math.max(current + delta, 180), rect.height - 180);
+        this.root.style.setProperty('--preview-size', `${height}px`);
+      }
+    };
+
+    const onMove = (event: PointerEvent) => {
       if (!dragging) {
         return;
       }
@@ -200,15 +222,31 @@ export class AppShell {
       }
     };
 
-    this.refs.divider.addEventListener('mousedown', () => {
+    this.refs.divider.addEventListener('pointerdown', (e: PointerEvent) => {
       dragging = true;
+      this.refs.divider.setPointerCapture(e.pointerId);
       document.body.classList.add('is-resizing');
     });
 
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', () => {
+    this.refs.divider.addEventListener('keydown', (e: KeyboardEvent) => {
+      const layout = this.root.dataset.layout as LayoutMode;
+      if (layout === 'horizontal') {
+        if (e.key === 'ArrowLeft') { e.preventDefault(); resize(-STEP); }
+        if (e.key === 'ArrowRight') { e.preventDefault(); resize(STEP); }
+      } else {
+        if (e.key === 'ArrowUp') { e.preventDefault(); resize(-STEP); }
+        if (e.key === 'ArrowDown') { e.preventDefault(); resize(STEP); }
+      }
+    });
+
+    window.addEventListener('pointermove', onMove, { signal: this.abortController.signal });
+    window.addEventListener('pointerup', () => {
       dragging = false;
       document.body.classList.remove('is-resizing');
-    });
+    }, { signal: this.abortController.signal });
+  }
+
+  destroy(): void {
+    this.abortController.abort();
   }
 }
