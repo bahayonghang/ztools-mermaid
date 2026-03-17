@@ -61,6 +61,12 @@ package:
     @echo "📦 打包为 ZIP 文件..."
     @just package-win
 
+# CI 检查（类型检查 + lint + 构建验证）
+ci: typecheck lint
+    @echo "🔨 验证构建..."
+    pnpm build
+    @echo "✅ CI 全部通过！"
+
 # 清理构建产物
 clean:
     @echo "🧹 清理构建产物..."
@@ -144,6 +150,7 @@ help:
     @echo "  package      - 打包为 .zip 文件（自动检测系统）"
     @echo "  package-win  - 打包为 .zip 文件（Windows）"
     @echo "  package-unix - 打包为 .zip 文件（macOS/Linux）"
+    @echo "  ci           - CI 检查（类型检查 + lint + 构建验证）"
     @echo "  clean        - 清理构建产物"
     @echo "  rebuild      - 完整重建"
     @echo "  install      - 安装到 ZTools（本地开发模式）"
